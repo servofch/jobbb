@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ヨブ記 神学的対話エクスプローラー</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Harmony (Stone/Amber) -->
+    <!-- Application Structure Plan: このSPAは、ソースレポートの直線的な章立て構造を、より探索的な4つのタブ（概要、神学的テーマ、主要人物の議論、物語の進行）を持つダッシュボード構造に再設計しました。この構造は、ユーザーが難解な神学的内容を「テーマ別」（アコーディオン）、「人物別」（ネストしたタブ）、「時系列」（アコーディオン）で自由に探索・比較できるようにするために選択されました。これにより、レポートの分析内容の深い理解と合成を促進します。 -->
+    <!-- Visualization & Content Choices: レポートは100%定性的な神学分析です。Goal: 複雑な議論と概念を整理・比較する。Presentation: SPAタブ(JS), アコーディオン(JS), ネストしたタブ(JS), カード(HTML/Tailwind)を使用し、テキスト情報を構造化します。チャート(Chart.js)は、レポートに定量データが存在せず、内容の誤解を招くため、意図的に使用していません（ライブラリは要件通り読み込み）。フロー図はHTML/CSS(Flexbox)で作成。CONFIRMATION: NO SVG/Mermaid. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #fdfcfb; 
+        }
+        .nav-link {
+            @apply px-4 py-2 text-sm font-medium text-stone-600 rounded-md cursor-pointer transition-colors duration-200 whitespace-nowrap;
+        }
+        .nav-link:hover, .nav-link.active {
+            @apply bg-stone-100 text-stone-900;
+        }
+        .tab-link {
+            @apply px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 rounded-t-md cursor-pointer transition-colors duration-200 whitespace-nowrap;
+        }
+        .tab-link:hover, .tab-link.active {
+            @apply bg-amber-100 text-amber-900;
+        }
+        .content-section {
+            @apply hidden p-4 sm:p-6 bg-white rounded-lg shadow-sm;
+        }
+        .content-section.active {
+            @apply block;
+        }
+        .char-tab-content {
+            @apply hidden;
+        }
+        .char-tab-content.active {
+            @apply block;
+        }
+        .accordion-header {
+            @apply w-full px-4 py-3 text-left bg-stone-50 text-stone-800 font-medium rounded-lg shadow-sm cursor-pointer hover:bg-stone-100 transition-colors duration-200 flex justify-between items-center;
+        }
+        .accordion-content {
+            @apply hidden px-4 py-4 mt-2 bg-white rounded-lg shadow-inner text-sm leading-relaxed;
+        }
+        .accordion-arrow {
+            @apply transition-transform duration-200;
+        }
+        .accordion-header.active .accordion-arrow {
+            @apply rotate-180;
+        }
+        .flow-diagram {
+            @apply flex flex-col md:flex-row justify-center items-stretch md:items-center space-y-2 md:space-y-0 md:space-x-2;
+        }
+        .flow-item {
+            @apply p-3 bg-white text-center rounded-lg shadow-md border border-stone-200 flex-1;
+        }
+        .flow-arrow {
+            @apply text-stone-400 text-2xl leading-none flex items-center justify-center;
+        }
+        .flow-arrow-down::before {
+            content: '↓';
+            @apply block md:hidden;
+        }
+        .flow-arrow-right::before {
+            content: '→';
+            @apply hidden md:block;
+        }
+        .prose {
+            @apply text-sm text-stone-700 leading-relaxed;
+        }
+        .prose h4 {
+            @apply font-bold text-base text-stone-800 mt-4 mb-2;
+        }
+        .prose p {
+            @apply mb-3;
+        }
+        .prose ul {
+            @apply list-disc list-inside mb-3 space-y-1;
+        }
+        .prose strong {
+            @apply font-bold text-amber-800;
+        }
+        .prose-point {
+            @apply bg-amber-50 p-4 rounded-lg border-l-4 border-amber-300;
+        }
+        .prose-point p {
+            @apply text-sm text-amber-800 mt-2;
+        }
+        .prose-point-red {
+            @apply bg-red-50 p-4 rounded-lg border-l-4 border-red-300;
+        }
+        .prose-point-red p {
+            @apply text-sm text-red-800 mt-2;
+        }
+    </style>
+</head>
+<body class="text-stone-800">
+
+    <div class="container mx-auto max-w-6xl p-4 md:p-8">
+        
+        <header class="mb-6">
+            <h1 class="text-3xl md:text-4xl font-bold text-stone-900">ヨブ記 神学的対話エクスプローラー</h1>
+            <p class="text-stone-600 mt-2">福音派の視点から「神の主権」と「義人の苦難」を対話形式で探る</p>
+        </header>
+
+        <nav class="flex flex-row border-b border-stone-200 mb-4 overflow-x-auto pb-0">
+            <a id="nav-overview" class="nav-link active" data-target="overview">概要</a>
+            <a id="nav-themes" class="nav-link" data-target="themes">神学的テーマ</a>
+            <a id="nav-arguments" class="nav-link" data-target="arguments">主要人物の議論</a>
+            <a id="nav-narrative" class="nav-link" data-target="narrative">物語の進行 (詳細)</a>
+        </nav>
+
+        <main>
+            
+            <section id="content-overview" class="content-section active">
+                <h2 class="text-2xl font-bold text-amber-800 mb-4">ようこそ</h2>
+                <p class="mb-6 text-base leading-relaxed">
+                    このアプリケーションは、ソースレポート「ヨブ記の神学的解説」をインタラクティブに探索するためのツールです。ヨブ記は、神の絶対的主権と、人間の理解を超えた「義人の苦難」という究極的なテーマを扱います。
+                    この書は、「ご利益信仰（神を信じれば祝福される）」という安易な信仰（これは1章でサタンが提示する論理です）を徹底的に打ち破り、苦難を通して**神ご自身を深く知ることこそが最高の祝福である**という結論に至ります。
+                    各タブを使って、「テーマ別」「人物別」「時系列」でこの難解な書を自由に探索してください。
+                </p>
+                
+                <h3 class="text-xl font-bold text-stone-800 mb-4">物語の構造 (全5部)</h3>
+                <div class="flow-diagram p-4 bg-stone-50 rounded-lg">
+                    <div class="flow-item"><strong>Part 1</strong><br>(1-14章)<br><span class="text-xs">序章と対論(1)</span></div>
+                    <div class="flow-arrow flow-arrow-down flow-arrow-right"></div>
+                    <div class="flow-item"><strong>Part 2</strong><br>(15-21章)<br><span class="text-xs">対論(2)</span></div>
+                    <div class="flow-arrow flow-arrow-down flow-arrow-right"></div>
+                    <div class="flow-item"><strong>Part 3</strong><br>(22-28章)<br><span class="text-xs">対論(3)と知恵</span></div>
+                    <div class="flow-arrow flow-arrow-down flow-arrow-right"></div>
+                    <div class="flow-item"><strong>Part 4</strong><br>(29-37章)<br><span class="text-xs">最終弁論とエリフ</span></div>
+                    <div class="flow-arrow flow-arrow-down flow-arrow-right"></div>
+                    <div class="flow-item"><strong>Part 5</strong><br>(38-42章)<br><span class="text-xs">神の応答と回復</span></div>
+                </div>
+            </section>
+
+            <section id="content-themes" class="content-section">
+                <h2 class="text-2xl font-bold text-amber-800 mb-4">神学的テーマ</h2>
+                <p class="mb-6 text-base leading-relaxed">
+                    ヨブ記は、キリスト教神学における根源的な問いを扱います。ここでは、レポートで分析されている主要な神学的テーマを探ります。ヘッダーをクリックして詳細を開いてください。
+                </p>
+                
+                <div class="space-y-3 accordion-container">
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>1. 神の絶対的主権</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content">
+                            <p class="prose">ヨブ記最大のテーマです。苦難は神のコントロール外の「事故」ではなく、神の主権的な許可（ご計画）の中で起こっています。神はサタンの活動さえもご自身の目的のために制限し(1-2章)、用いることができます。最終的に神は、ヨブの「なぜ」という問いには答えず、ご自身の「主権」そのものを啓示されます。それは、人間には理解も制御もできない「創造の知恵」（38-39章）であり、混沌や悪の象徴である「レビヤタン」さえも支配する力（40-41章）です。苦難の答えは「説明」ではなく、すべてを支配しておられる神ご自身の「臨在」そのものであることが示されます。</p>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>2. 「ご利益信仰」への挑戦</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content">
+                            <p class="prose">「神を信じれば祝福される」という安易な信仰は、1章でサタンが提示した論理（「ヨブは、何かの見返りもなしに神を恐れるでしょうか」）です。友人たちも「悔い改めれば回復する」と、この「取引」的な信仰をヨブに押し付けます(5章)。ヨブ記は、このサタン的なご利益信仰を徹底的に打ち破ります。ヨブはすべてを失っても神を呪わず（サタンの告発が破れ）、最終的に神ご自身と出会うこと(42:5)を最高の祝福として得ます。最後の回復(42章)は「取引の結果」ではなく、神が一方的に与えられる「恵み」のしるしです。</p>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>3. 因果応報（友人たちの神学）の破綻</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content">
+                            <p class="prose">エリファズ、ビルダド、ツォファルは一貫して「苦難＝罪の罰」という単純な因果応報を主張しました。しかし、神ご自身が1章でヨブを「潔白で正しい」と証言しており、彼らの「診断」は根本的に間違っていました。ヨブも21章で「なぜ悪しき者が栄えるのか」と、因果応報が現実と合致しないことを論証します。エリファズは最終的に、理論を守るためにヨブの罪を「捏造」する(22章)までに破綻します。最終的に神は、この硬直した神学で神を「小さく」語った友人たちを厳しく断罪されます（42:7）。</p>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>4. 仲裁者と贖い主（キリストの予表）</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content">
+                            <p class="prose">苦悩のどん底で、ヨブはキリスト論的な待望を表明します。彼はまず、絶対的な神と無力な自分との間に立つ「仲裁者（Mediator）もいない」（9:33）と嘆きます。次に、天には自分の潔白を知る「証人（Witness）」（16:19）がおられると確信します。そしてついに、「私は知っている。<strong>私を贖う方（Redeemer）は生きておられ、…この身で、神を見る</strong>」（19:25-27）と、キリストによる最終的な贖いと「からだの復活」への信仰を告白します。これは、神であり人であるイエス・キリスト（Iテモテ 2:5）への明確な伏線です。</p>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>5. 苦難の意味：罰か、試練か</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content">
+                            <p class="prose">友人たちは苦難を「罰（Punishment）」(4-5章)としか見ませんでしたが、ヨブは「<strong>神が私を調べられるとき、私は金のように出て来よう</strong>」（23:10）と、苦難を不純物を取り除く「試練（Refining）」であると理解し始めます。エリフもこれを「矯正・訓練（Corrective）」（33章）として捉え直し、神の応答への橋渡しをします。新約聖書も、苦難が信仰者を聖化・精錬する目的を持つことを教えています（Iペテロ 1:7）。</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="content-arguments" class="content-section">
+                <h2 class="text-2xl font-bold text-amber-800 mb-4">主要人物の議論</h2>
+                <p class="mb-6 text-base leading-relaxed">
+                    ヨブ記の核心は、苦難のただ中で交わされる登場人物たちの神学的対立にあります。タブをクリックして、各人物の主張と、ソースレポートによる神学的分析を比較してください。
+                </p>
+
+                <div class="flex border-b border-stone-200 mb-0 overflow-x-auto">
+                    <a class="tab-link active" data-char="job">ヨブ</a>
+                    <a class="tab-link" data-char="eliphaz">エリファズ</a>
+                    <a class="tab-link" data-char="bildad">ビルダド</a>
+                    <a class="tab-link" data-char="zophar">ツォファル</a>
+                    <a class="tab-link" data-char="elihu">エリフ</a>
+                    <a class="tab-link" data-char="god">神</a>
+                </div>
+
+                <div class="p-4 bg-white rounded-b-md shadow-inner">
+                    <div id="char-job" class="char-tab-content active space-y-4 prose">
+                        <h3 class="text-xl font-bold text-stone-800">ヨブの主張と苦悩</h3>
+                        <p>絶望の淵から、神の「義」と「現実」のギャップに苦しみ、友人たちの安易な神学を「現実」をもって論破します。彼の苦悩は、神を信じているからこその誠実な格闘であり、最終的に「説明」ではなく「仲裁者」と「贖い主」（キリストの予表）への待望へと昇華されます。</p>
+                        <h4>主な議論（時系列）</h4>
+                        <ul>
+                            <li><strong>3章 (絶望の嘆き)</strong>: 神を呪う代わりに、自らの「存在」を呪う。</li>
+                            <li><strong>6-7章 (友への失望)</strong>: 友人を「涸れ川」と非難。神の「監視」への抗議。</li>
+                            <li><strong>9-10章 (仲裁者への渇望)</strong>: 神の絶対的な力に絶望し、「仲裁者（Mediator）もいない」と嘆く。</li>
+                            <li><strong>12-14章 (因果応報の否定)</strong>: 「悪者が栄えている現実」で因果応報を論破。「人が一度死んだら、また生きるか」と復活への問いを発する。</li>
+                            <li><strong>16-17章 (天の証人)</strong>: 地上の友人が「告発者」となったため、天に「私の証人（Witness）がおられる」と確信する。</li>
+                            <li><strong>19章 (信仰告白の頂点)</strong>: 「<strong>私を贖う方（Redeemer）は生きておられる</strong>」と、「贖い主」と「からだの復活」への信仰を告白する。</li>
+                            <li><strong>21章 (最終論証)</strong>: 「なぜ、悪しき者が生きながらえ」と、因果応報の破綻を「現実」で最終論証する。</li>
+                            <li><strong>23-24章 (試練の理解)</strong>: 「私は金のように出て来よう」と、苦難を「罰」ではなく「試練（精錬）」と理解し始める。</li>
+                            <li><strong>29-31章 (最終弁論)</strong>: 神ご自身を法廷に呼び出し、法的な「潔白の誓い」を立てる。</li>
+                        </ul>
+                        <div class="prose-point">
+                            <h4 class="font-bold text-amber-900">神学的ポイント</h4>
+                            <p>ヨブは、友人たちの「間違った弁護」よりも、神の正義に悩み、誠実に格闘しました。神は最終的に、このヨブの姿勢を「正しい」(42:7)と認められました。</p>
+                        </div>
+                    </div>
+
+                    <div id="char-eliphaz" class="char-tab-content space-y-4 prose">
+                        <h3 class="text-xl font-bold text-stone-800">エリファズの議論 (友人1)</h3>
+                        <p>最年長の友人。「経験主義」（わたしの見たところ）と「神秘主義」（霊的体験）に基づき、一貫して「因果応報」を説きます。</p>
+                        <h4>主な議論（時系列）</h4>
+                        <ul>
+                            <li><strong>4-5章 (最初の弁論)</strong>: 「罪のない者が滅びたことがあるか」(4:7)と因果応報を主張。神秘体験(4:17)を根拠に、苦難を「愛の訓練」(5:17)と定義し、悔い改めとご利益（回復）を説く。</li>
+                            <li><strong>15章 (再反論)</strong>: ヨブを「神への恐れを捨てた」と人格攻撃に転じる。</li>
+                            <li><strong>22章 (最後の弁論)</strong>: **神学の破綻**。議論に敗れ、理論（因果応報）を守るために、ヨブの罪（「貧しい者から質を取った」等）を**捏造**する。</li>
+                        </ul>
+                        <div class="prose-point-red">
+                            <h4 class="font-bold text-red-900">神学的問題点</h4>
+                            <p><strong>致命的な診断ミス</strong>（ヨブの苦難は罪のせいではなかった）。彼の「悔い改めれば回復する」という論理は、サタンが提示した<strong>「ご利益信仰」</strong>と同じ土俵に立っています。最終的に神から「わたしについて正しいことを語らなかった」(42:7)と厳しく断罪されます。</p>
+                        </div>
+                    </div>
+
+                    <div id="char-bildad" class="char-tab-content space-y-4 prose">
+                        <h3 class="text-xl font-bold text-stone-800">ビルダドの議論 (友人2)</h3>
+                        <p>「伝統」と「先祖の知恵」を重んじる、硬直した「伝統主義」者。ヨブへの共感を一切欠いています。</p>
+                        <h4>主な議論（時系列）</h4>
+                        <ul>
+                            <li><strong>8章 (最初の弁論)</strong>: 「伝統」(8:8)に基づき、「神がさばきを曲げられようか」と主張。ヨブの**子供たちの死を「当然の罰」** (8:4)と断定する、最も冷酷な議論を展開。</li>
+                            <li><strong>18章 (再反論)</strong>: ヨブの苦悩を無視し、「悪しき者の光は消え」(18:5)と、ヨブの現状が「悪者の末路」の典型であると脅迫する。</li>
+                            <li><strong>25章 (最後の弁論)</strong>: わずか6節で議論を終え、もはや反論できなくなる。</li>
+                        </ul>
+                        <div class="prose-point-red">
+                            <h4 class="font-bold text-red-900">神学的問題点</h4>
+                            <p><strong>残酷な正論</strong>。彼の神学は「昔からそう言われてきたから正しい」という伝統に固執し、目の前の例外（義人ヨブの苦難）を受け入れられず、共感を完全に失っています。</p>
+                        </div>
+                    </div>
+
+                    <div id="char-zophar" class="char-tab-content space-y-4 prose">
+                        <h3 class="text-xl font-bold text-stone-800">ツォファルの議論 (友人3)</h3>
+                        <p>最も攻撃的・独善的な「教条主義」者。自らが神の知恵を理解していると信じ、ヨブを断罪します。</p>
+                        <h4>主な議論（時系列）</h4>
+                        <ul>
+                            <li><strong>11章 (最初の弁論)</strong>: 「神はおまえの罪以上の罰を要求しておられないのだ」(11:6)と、<strong>「お前の苦しみは、罪に比べればまだ軽い」</strong>という最も残酷な一言を放つ。</li>
+                            <li><strong>20章 (再反論)</strong>: ヨブの偉大な信仰告白(19章)を**完全に無視**し、「悪者のつかの間の繁栄」と、ヨブの過去すら侮辱する。</li>
+                        </ul>
+                        <div class="prose-point-red">
+                            <h4 class="font-bold text-red-900">神学的問題点</h4>
+                            <p><strong>独善と傲慢</strong>。「神の知恵」という正しい教理を、人を裁き傷つけるための**武器として使用**しています。ヨブの霊的な叫びを全く理解できない霊的な鈍感さを示します。</p>
+                        </div>
+                    </div>
+
+                    <div id="char-elihu" class="char-tab-content space-y-4 prose">
+                        <h3 class="text-xl font-bold text-stone-800">エリフの議論 (若者)</h3>
+                        <p>最後に登場する若者。友人たちの「因果応報」より一歩進んだ神学を提示し、「神の応答」への橋渡しをします。</p>
+                        <h4>主な議論（時系列）</h4>
+                        <ul>
+                            <li><strong>32-37章</strong>: 友人たち（ヨブに答えられない）とヨブ（神を裁こうとする）の両方に怒りを表明。</li>
+                            <li><strong>新しい視点</strong>: 苦難を「罰」ではなく「<strong>矯正・訓練（Corrective）</strong>」(33章)であり、破滅への「警告」であると説く。</li>
+                            <li><strong>ヨブへの批判</strong>: 友人たちが見抜けなかったヨブの核心的な罪、すなわち「神を裁こうとした<strong>傲慢</strong>（自己義認）」(35章)を正しく批判する。</li>
+                            <li><strong>神への準備</strong>: 嵐(37章)の中に神の偉大さを見いだし、神の到来を準備する。</li>
+                        </ul>
+                        <div class="prose-point">
+                            <h4 class="font-bold text-amber-900">神学的ポイント</h4>
+                            <p>友人たちと神の応答との「橋渡し」役。彼はヨブの**傲慢を正しく批判**し、神の絶対的主権を強調することで、ヨブが神ご自身と向き合う準備をさせます。しかし、彼の議論もまだ「人間の論理」の範囲内です。</p>
+                        </div>
+                    </div>
+
+                    <div id="char-god" class="char-tab-content space-y-4 prose">
+                        <h3 class="text-xl font-bold text-stone-800">神の応答</h3>
+                        <p>嵐の中からついに神ご自身が応答されます。神はヨブの「なぜ（Why）」という苦難の理由についての質問には**一切答えません**。</p>
+                        <h4>主な議論（時系列）</h4>
+                        <ul>
+                            <li><strong>38-39章 (創造の知恵)</strong>: 「わたしが地の基を定めたとき、あなたはどこにいたか」。70以上の質問で、人間の理解を超えた「創造の知恵」を啓示する。</li>
+                            <li><strong>40:8 (核心の追及)</strong>: 「あなたが義とされるために、わたしを罪に定めるのか」 - ヨブの「傲慢（自己義認）」の核心を突く。</li>
+                            <li><strong>40-41章 (混沌の支配)</strong>: ベヘモットとレビヤタン（混沌の象徴）を示し、人間には制御不能な悪さえも、神の主権の下にあることを啓示する。</li>
+                            <li><strong>42:7-9 (結論)</strong>: 友人たちの「間違った神学（ご利益信仰、因果応報）」を厳しく断罪する。</li>
+                        </ul>
+                        <div class="prose-point">
+                            <h4 class="font-bold text-amber-900">神学的ポイント</h4>
+                            <p>神は、苦難の「なぜ（Why）」という理由には**一切答えません**。代わりに、**「ご自身がどのようなお方か（Who）」**を啓示されます。苦難への究極の答えは、論理的な「説明」ではなく、すべてを治めておられる神ご自身の「臨在」と「自己啓示」です。</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="content-narrative" class="content-section">
+                <h2 class="text-2xl font-bold text-amber-800 mb-4">物語の進行 (詳細解説)</h2>
+                <p class="mb-6 text-base leading-relaxed">
+                    ここでは、ソースレポートの構造に基づき、物語の展開を時系列で追うことができます。各「部」をクリックすると、そのセクションの**詳細な解説**が表示されます。
+                </p>
+
+                <div class="space-y-3 accordion-container">
+                    
+                    <!-- Part 1 -->
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>Part 1：序章と対論 第1ラウンド（1章～14章）</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content prose">
+                            <h4>[序章] 1章～2章：苦難の舞台裏（天上の会議）</h4>
+                            <p>物語は地上のヨブの完璧な敬虔さ（1:1-5）から始まりますが、すぐに読者だけが知る「天上の法廷」へと場面が移ります。ここで神ご自身が、ご自分のしもべヨブを「潔白で正しく、神を恐れ、悪から遠ざかっている」（1:8）と、サタン（「告発者」）に対して誇られます。
+                            これに対し、サタンは福音派神学が最も忌避する信仰の形、すなわち<strong>「ご利益信仰」</strong>の論理を提示します。「ヨブは、<strong>何かの見返りもなしに</strong>神を恐れるでしょうか」（1:9）。サタンの主張は、「信仰とは祝福（ご利益）を得るための手段に過ぎない。神の祝福という『取引材料』がなくなれば、人間の信仰など崩壊する」というものでした。
+                            神は、このサタンの告発が偽りであること、すなわち、人間はご利益のためではなく、<strong>神ご自身ゆえに</strong>神を愛し、礼拝することができるという真実を、ヨブの信仰を通して証明するために、ご自身の<strong>絶対的主権</strong>の範囲内において（サタンの力を「いのちにだけは、手を出すな」（2:6）と厳しく制限しつつ）、ヨブへの試練を許可されます。
+                            重要なのは、この苦難の原因が「ヨブの罪」ではなく、「神の主権的なご計画（とサタンの告発）」にあると、読者にだけ最初に明かされる点です。</p>
+                            <div class="prose-point">
+                                <h4 class="font-bold text-amber-900">神学的ポイント</h4>
+                                <p>1. <strong>神の絶対的主権</strong>：苦難は神のコントロール外の「事故」ではなく、神の主権的な許可（ご計画）の中で起こっています。<br>
+                                2. <strong>苦難の原因 ≠ 本人の罪</strong>：神ご自身の証言（1:8）が、友人たちの「因果応報」の神学が根本的に間違っていることの証明です。<br>
+                                3. <strong>「ご利益信仰」への挑戦</strong>：ヨブ記全体が、このサタン的なご利益信仰に対する、神からの反論となります。</p>
+                            </div>
+
+                            <h4>[対論の開始] 3章：ヨブの絶望と呪い</h4>
+                            <p>7日間の沈黙の後、ヨブは神を直接呪うことはしませんでしたが、自分の「生まれた日」と「いのち」そのものを徹底的に呪います（「私の生まれた日は滅びうせよ」3:3）。
+                            彼の嘆きは、「なぜ、光が、苦しむ者（私）に与えられ…たのか」（3:20）という、神の摂理そのものへの問いかけです。彼は神を呪う代わりに、神の被造世界における<strong>自分の「存在」</strong>そのものを呪いました。これは「不信仰」ではなく、神を真剣に信じているからこそ、神の「義」と「現実」のギャップに苦しむ、<strong>誠実な魂の叫び</strong>です。</p>
+                            
+                            <h4>[第1ラウンド 1] 4章～5章：エリファズの弁論（因果応報と神秘体験）</h4>
+                            <p>最年長の友人エリファズが話し始めます。彼の神学は<strong>「経験主義」</strong>（「わたしの見たところでは…」4:8）と<strong>「神秘主義」</strong>（4:12-21の霊的体験）に基づいています。彼はこの二つを根拠に、「善行には報い、悪行には罰」という単純な<strong>「因果応報」</strong>を主張します。「罪のない者が滅びたことがあるか」（4:7）と、ヨブの苦難を「隠れた罪」の結果だと断定します。
+                            5章では、この「罰」の神学を「<strong>愛の訓練</strong>」の神学へと巧妙にシフトさせます。「幸いなことよ。神に懲らしめられる人は」（5:17）。彼は「悔い改めれば回復する」という安易なご利益を提示しますが、これは本質的に1章のサタンの論理（人はご利益のために神を信じる）と同じ土俵に立っています。</p>
+                            <div class="prose-point-red">
+                                <h4 class="font-bold text-red-900">神学的問題点</h4>
+                                <p>1. <strong>診断ミス</strong>：苦難の原因を「ヨブの隠れた罪」と断定しています。<br>
+                                2. <strong>サタンと同じ神学</strong>：「悔い改めれば、祝福が戻る」というご利益信仰です。</p>
+                            </div>
+
+                            <h4>[第1ラウンド 2] 6章～7章：ヨブの応答（友への失望と神への抗議）</h4>
+                            <p>ヨブはエリファズの議論が自分の苦しみの重さを理解していないと訴え、友人たちを「涸れ川」（6:15）（必要な時に裏切る川）にたとえます。議論の相手を神ご自身へと移し、7章は、神の理不尽さ（と彼には見えるもの）に対する激しい抗議となります。「人とはいったい何者なので、あなたは彼を大いなるものとし…朝ごとにこれを調べ…られるのですか」（7:17-18）と、神の絶え間ない「監視」と「攻撃」に対する絶望的なパロディとして抗議します。</p>
+
+                            <h4>[第1ラウンド 3] 8章：ビルダドの弁論（伝統的な因果応報）</h4>
+                            <p>二人目の友人ビルダドは、彼の論拠を<strong>「伝統」や「先祖の知恵」</strong>（8:8）に置きます。
+                            彼は「神がさばきを曲げられようか」（8:3）という一般論から、「もし、あなたの子らが神に罪を犯したので、神が彼らをそのそむきの罪の中に捨て置かれたのだとしても…」（8:4）と続けます。これは、<strong>ヨブの子供たちの死は彼らの罪が原因であり、当然の罰だ</strong>と断定する、最も冷酷な言葉です。</p>
+                            <div class="prose-point-red">
+                                <h4 class="font-bold text-red-900">神学的問題点</h4>
+                                <p><strong>残酷な正論</strong>。彼の神学は「昔からそう言われてきたから正しい」というもので、目の前の例外（義人ヨブの苦難）を受け入れる柔軟性がありません。</p>
+                            </div>
+
+                            <h4>[第1ラウンド 4] 9章～10章：ヨブの応答（神の絶対的な力への絶望）</h4>
+                            <p>ヨブは「確かにそうだ。<strong>だが、どうして人は神の前に正しくありえようか</strong>」（9:2）と、神が<strong>あまりにも絶対的に強大である</strong>ため、人間が神と法廷で対等に議論することなど不可能だ、という絶望を語ります。
+                            そしてヨブは、聖書の中で最も重要なキリスト論的待望の一つを表明します。「<strong>私たちふたりの間に手を置く仲裁者（Mediator）もいない</strong>」（9:33）。ヨブは、強大で聖なる神と、無力な自分との間に立って、両者を取りなしてくれる存在の必要性を痛感します。これは、新約聖書におけるイエス・キリスト（Iテモテ 2:5）への明確な伏線です。</p>
+                            
+                            <h4>[第1ラウンド 5] 11章：ツォファルの弁論（独善的な因果応報）</h4>
+                            <p>三人目の友人ツォファルが、最も攻撃的かつ独善的に語ります。彼は神の「深遠な知恵」（11:7）を語りますが、それをヨブを裁く武器として使います。
+                            彼の議論は、「神はおまえの罪以上の罰を要求しておられないのだ」（11:6）という一言に集約されます。彼は、ヨブの想像を絶する苦しみを見てもなお、<strong>「その苦しみは、お前の罪に比べればまだ軽い」</strong>と言い放ったのです。</p>
+                            
+                            <h4>[第1ラウンド 6] 12章～14章：ヨブの応答（友人への反論と神への問い）</h4>
+                            <p>ヨブは、友人たちの因果応報論（神は悪者を罰する）が現実と違うこと、すなわち<strong>「悪者が栄えている現実」</strong>（12:6）を指摘します。
+                            友人たちの議論に見切りをつけたヨブは、神に直接弁論することを決意します（13:3）。
+                            そして14章、彼は人間のいのちのはかなさを嘆き、死の絶望の中で、かすかな希望の問いを神に投げかけます。「<strong>人が一度死んだら、また生きるでしょうか。</strong>」（14:14）。これは、絶望の淵から生まれた、「復活」という希望への最初の問いかけです。</p>
+                        </div>
+                    </div>
+
+                    <!-- Part 2 -->
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>Part 2：対論 第2ラウンド（15章～21章）</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content prose">
+                            <p>（第1ラウンドでヨブが悔い改めなかったため、友人たちの議論はさらに厳しく、個人的な攻撃へとエスカレートします）</p>
+
+                            <h4>[第2ラウンド 1] 15章：エリファズの再反論</h4>
+                            <p>エリファズは、ヨブが「自分の義」を主張し続けることを「神への傲慢だ」と非難します。「おまえの口が、おまえを罪に定める」（15:6）。彼は神学的な議論から、ヨブへの<strong>人格攻撃</strong>に移っています。「おまえは神への恐れを捨て」（15:4）とまで言います。</p>
+
+                            <h4>[第2ラウンド 2] 16章～17章：ヨブの応答（天におられる証人）</h4>
+                            <p>ヨブは友人たちに「あなたがたはみな、<strong>慰めにならない慰め手だ</strong>」（16:2）と、決定的な失望を表明します。
+                            地上のすべての人（友人）が「告発者」となったとき、ヨブの目は天に向けられます。「ああ、今や、<strong>私の証人は天におられ</strong>、私の保証人は、いと高き所におられる」（16:19）。
+                            これは9章の「仲裁者」の不在の嘆きから一歩進んだ信仰です。ヨブは、天には自分の真実を知り、弁護してくださる「証人（Witness）」がおられることを信仰によって見出します。これは、仲介者キリストを明確に予表するものです。</p>
+
+                            <h4>[第2ラウンド 3] 18章：ビルダドの再反論</h4>
+                            <p>ビルダドはヨブの苦悩や「天の証人」といった霊的な叫びに一切触れず、ただ冷酷に「悪しき者の光は消え」（18:5）と語ります。彼が描写する「悪者の末路」は、ヨブの現在の状況と意図的に重ねられています。これは「お前はこのプロフィールにぴったり当てはまる。ゆえにお前は悪者だ」という、非情な論理です。</p>
+
+                            <h4>[第2ラウンド 4] 19章：ヨブの応答（私の贖う者は生きておられる）</h4>
+                            <p>ヨブ記全体、いや旧約聖書全体における信仰告白の頂点の一つです。友人たちから見放され、神からも攻撃されていると感じる絶望の淵で、ヨブは時空を超えた信仰の叫びを上げます。
+                            「<strong>私は知っている。私を贖う方（Redeemer）は生きておられ、</strong>ついに、ちりの上に立たれる。私の皮がこのように滅ぼされたのち、私は、<strong>この身で、神を見る</strong>。この私が神を見る。よそ者としてではなく、この目で見る。」（19:25-27）
+                            「贖う方（ゴエル）」とは、近親者の権利や命を買い戻す義務を持つ人です。ヨブは、天には自分のすべてを贖い、法廷で最終的に弁護してくれる究極の「贖い主」がおられることを宣言します。
+                            さらに「この身で（in my flesh）、神を見る」という言葉は、ヘブライ的な<strong>「からだの復活」</strong>への明確な希望の表明です。福音派は、これを、ヨブが聖霊の啓示によって、キリストによる最終的な贖いと復活を垣間見た、偉大な信仰告白として理解します。</p>
+                            
+                            <h4>[第2ラウンド 5] 20章：ツォファルの再反論</h4>
+                            <p>ツォファルは、ヨブの偉大な信仰告白（19章）を<strong>完全に無視</strong>します。彼は、ヨブが今しがた到達した霊的な高み（贖い主への信仰）を全く理解できず、自分の硬直した理論（「悪者のつかの間の繁栄」20:5）を繰り返すだけです。これは彼の霊的な鈍感さを示しています。</p>
+                            
+                            <h4>[第2ラウンド 6] 21章：ヨブの応答（なぜ悪しき者が栄えるのか）</h4>
+                            <p>ヨブは、友人たちの因果応報論に、反論の余地のない「現実」をもって真っ向から反論します。「<strong>なぜ、悪しき者が生きながらえ</strong>、年を重ねて、なお力があるのか」（21:7）。
+                            彼は、友人たちの「悪者はすぐに罰せられる」という理論が、現実世界では成り立っていないことを詳細に描写します。これは、友人たちの単純な神学が「現実」を説明できないことを論理的に証明するものです。</p>
+                        </div>
+                    </div>
+
+                    <!-- Part 3 -->
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>Part 3：対論 第3ラウンドと知恵への賛歌（22章～28章）</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content prose">
+                            <h4>[第3ラウンド 1] 22章：エリファズの最後の弁論（罪の捏造）</h4>
+                            <p>議論に敗れたエリファズは、ついに神学者として超えてはならない一線を越えます。彼は、ヨブが犯したはずの<strong>「具体的な罪」を捏造（ねつぞう）</strong>し始めます。「あなたは理由もなく兄弟から質を取り、…飢えた者にパンを与えず、…」（22:6-7）。
+                            彼の神学は、自分の理論（因果応報）が現実（ヨブの潔白）と合わないとき、理論を守るために「現実（ヨブの潔白）」のほうを捻じ曲げ、罪を捏造するという、完全な破綻を迎えました。</p>
+                            
+                            <h4>[第3ラウンド 2] 23章～24章：ヨブの応答（試練の後の金）</h4>
+                            <p>ヨブはエリファズの中傷にはもはや取り合わず、再び神ご自身に向き直ります。「ああ、<strong>私に神の居所がわからればよいのに</strong>。…私はその御座に行って…」（23:3）。神が沈黙していることに苦しみながらも、彼は苦難の意味についての深い確信を述べます。
+                            「しかし、神は私の行く道を知っておられる。<strong>神が私を調べられるとき、私は金のように出て来よう</strong>。」（23:10）
+                            ヨブは、この苦難が神による「罰（Punishment）」ではなく、不純物を取り除き純金を精錬するための「<strong>試練（Refining）</strong>」であるという、苦難の聖化的な側面を理解し始めます。これは、新約聖書の（Iペテロ 1:7）という教えと響き合います。</p>
+                            
+                            <h4>[第3ラウンド 3] 25章～27章：最後の反論とヨブの独白</h4>
+                            <p><strong>ビルダド</strong>（25章）は、わずか6節で議論を終えます。<strong>ツォファル</strong>はついに沈黙し、再反論できません。
+                            友人たちが神学的に沈黙した後、ヨブが独白を続け（26-27章）、「私は自分の義を堅く保って、手放さない」（27:6）と、<strong>神ご自身に対して</strong>法廷での潔白を誓います。人間の知恵（友人たちの議論）は完全に行き詰まりました。</p>
+                            
+                            <h4>[間奏曲] 28章：知恵への賛歌</h4>
+                            <p>対論が途切れ、美しい「知恵」についての詩が挿入されます。「しかし、<strong>知恵は、どこで見いだされるか</strong>」（28:12）。
+                            人間は地の奥深くの宝（鉱物）は見つけられても、真の知恵（神が世界を動かす設計図、すなわちご計画）は見つけられない、と歌います。
+                            この章は、「なぜ義人が苦しむのか」という問いの答えは、人間の側にはないことを示します。そして、この詩は結論を述べます。
+                            「見よ。<strong>主を恐れること、これが知恵である</strong>。悪から遠ざかること、これが悟りである。」（28:28）
+                            これは、ヨブ記1章1節のヨブの姿と全く同じです。真の知恵とは、「なぜ」の答えを知ることではなく、答えがわからない状況（苦難）の中にあっても、「主を恐れ続けること」そのものである、という結論が示されます。</p>
+                        </div>
+                    </div>
+
+                    <!-- Part 4 -->
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>Part 4：ヨブの最終弁論とエリフの登場（29章～37章）</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content prose">
+                            <h4>[ヨブの最終弁論] 29章～31章：潔白の誓い</h4>
+                            <p>ヨブによる最後の長い独白です。<br>
+                            * <strong>29章（過去）</strong>：神に祝福され、人々に尊敬されていた輝かしい過去を追想します。<br>
+                            * <strong>30章（現在）</strong>：人々に嘲られ、神に見放された（と感じる）現在の悲惨な状態を嘆きます。<br>
+                            * <strong>31章（潔白の誓い）</strong>：ヨブ記の法廷闘争のクライマックスです。ヨブは、もし自分が隠れた罪（姦淫、不正、貧者への搾取など）を犯していたなら神の罰を受けてもよい、という形で、神に対して自分の潔白を法的に宣誓します。
+                            「<strong>全能者に私に答えていただきたい。</strong>…私は自分のすべての歩みを神に告げよう」（31:35, 37）。これは、神ご自身を法廷に呼び出し、自分に対する正式な「訴状」を求める、最終弁論です。</p>
+
+                            <h4>[エリフの弁論] 32章～37章：第四の男、エリフ</h4>
+                            <p>それまで沈黙していた若者エリフが、怒りをもって話し始めます。彼は、3人の友人たちがヨブに答えられなかったことにも、ヨブが神よりも自分の義を主張したことにも怒っています（32章）。</p>
+                            <div class="prose-point">
+                                <h4 class="font-bold text-amber-900">エリフの神学（新しい視点）</h4>
+                                <p>1. <strong>苦難＝神の「訓練・警告」</strong>：エリフは、友人たちの「罰（Punitive）」という考えに対し、苦難は神による「<strong>矯正・訓練（Corrective）</strong>」であり、人が破滅的な罪に至らないための「警告」なのだと主張します（33:17-19）。これは友人たちの神学より一歩進んでいます。<br>
+                                2. <strong>神の絶対的な正義</strong>：「神が悪を行われることは、絶対にない」（34:10）。神の絶対的な正義と主権を弁護します。<br>
+                                3. <strong>ヨブの傲慢の指摘</strong>：彼は友人たちが見抜けなかったヨブの核心的な罪、すなわち「神を裁こうとした<strong>傲慢</strong>（自己義認）」を正しく批判します（35:12-16）。<br>
+                                4. <strong>嵐の中の神</strong>：エリフは、神の偉大さを自然界（特に「嵐」37章）に見いだし、神の到来を準備します。</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Part 5 -->
+                    <div class="accordion-item">
+                        <button class="accordion-header">
+                            <span>Part 5：神の応答とヨブの回復（38章～42章）</span>
+                            <span class="accordion-arrow">▼</span>
+                        </button>
+                        <div class="accordion-content prose">
+                            <h4>[神の応答 1] 38章～39章：創造の知恵（「あなたはどこにいたか」）</h4>
+                            <p>ついに神ご自身が、エリフが予告した<strong>嵐の中から</strong>ヨブに語りかけられます（38:1）。
+                            しかし、神はヨブの「なぜ（Why）」という質問（なぜ義人が苦しむのか）には<strong>一切答えません</strong>。
+                            代わりに、神はヨブに70以上の質問を矢継ぎ早に浴びせかけ、ご自身の「知恵」と「力」を啓示されます。「<strong>わたしが地の基を定めたとき、あなたはどこにいたか。</strong>…海の源に行ったことがあるか。…光の住まいはどこか」（38:4, 16, 19）。
+                            神は、ヨブには理解も制御もできない複雑な宇宙を、ご自身が完璧に治めておられることを示します。</p>
+                            <div class="prose-point">
+                                <h4 class="font-bold text-amber-900">神学的ポイント</h4>
+                                <p>1. <strong>答えは「なぜ」ではなく「誰（Who）」</strong>：神は、苦難の「理由」を説明するのではなく、<strong>「ご自身がどのようなお方か」</strong>（全知全能の主権者であること）を示されます。<br>
+                                2. <strong>神の自己啓示</strong>：苦難に対する究極の答えは、論理的な「説明」ではなく、神ご自身の「臨在（Presence）」と「自己啓示（Self-Revelation）」です。</p>
+                            </div>
+
+                            <h4>[神の応答 2] 40章～41章：ベヘモットとレビヤタン（「あなたはこれを支配できるか」）</h4>
+                            <p>神は「<strong>あなたはわたしのさばきをくつがえすのか。あなたが義とされるために、わたしを罪に定めるのか</strong>」（40:8）と、ヨブの議論の核心にある「傲慢」（自己義認）を厳しく追及します。
+                            そして、最強の被造物である<strong>ベヘモット</strong>と<strong>レビヤタン</strong>（混沌と悪の象徴）を示します。
+                            神のメッセージは明確です。「ヨブよ、あなたはこのレビヤタン（混沌、悪）さえも制御できない。しかし、わたしはこのレビヤタンを造り、あしらうことができる。あなたの理解を超えた悪や混沌でさえ、わたしの主権の下にあるのだ。」</p>
+
+                            <h4>[最終章] 42章：ヨブの悔い改めと回復</h4>
+                            <p>神の弁論を聞き終えたヨブは、最終的に応答します。</p>
+                            <div class="prose-point">
+                                <h4 class="font-bold text-amber-900">1. ヨブの「悔い改め」（42:1-6）</h4>
+                                <p>ヨブは何を悔い改めたのでしょうか？「隠れた罪」ではありません。彼が悔い改めたのは、神の主権と知恵を理解せず、自分の義を主張して神を裁こうとした<strong>「傲慢」</strong>です。<br>
+                                「<strong>私は、耳であなたのことを聞いていました。しかし、今、この目であなたを見ます。</strong>」（42:5）<br>
+                                これこそがヨブ記の結論です。ヨブは、苦難を通して、神についての知識（伝聞、神学）ではなく、<strong>神ご自身との人格的な出会い（体験）</strong>を得ました。これこそが最高の祝福です。</p>
+                                
+                                <h4 class="font-bold text-amber-900 mt-4">2. 友人たちの断罪（42:7-9）</h4>
+                                <p>神はエリファズたちに「あなたがたは、わたしのしもべヨブのように、わたしについて正しいことを語らなかった」（42:7）と激しく怒られます。驚くべきことに、神は、友人たちの「間違った弁護（因果応報）」よりも、神の正義に悩み、誠実に格闘した<strong>ヨブのほうを「正しい」と認められました</strong>。</p>
+                                
+                                <h4 class="font-bold text-amber-900 mt-4">3. ヨブの回復（42:10-17）</h4>
+                                <p>神はヨブに、失ったものの「二倍」を与えます。これは「ご褒美」や「取引の完了」ではありません。もしそうなら、サタンの「ご利益信仰」が正しかったことになります。この回復は、ヨブがご利益を失っても神を愛し（サタンの告発が破れ）、神ご自身と出会った後に、神が一方的に与えられた<strong>「恵み」のしるし</strong>です。</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            
+            // Chart.jsは技術要件として読み込みましたが、このソースレポートは100%定性的な
+            // 神学分析であり、定量データが存在しません。
+            // チャートによる視覚化はレポート内容の誤解を招くと判断したため、
+            // 意図的にインスタンス化（チャートの描画）はしていません。
+
+            // SPAナビゲーションロジック
+            const navLinks = document.querySelectorAll('.nav-link');
+            const contentSections = document.querySelectorAll('.content-section');
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const targetId = this.getAttribute('data-target');
+
+                    navLinks.forEach(nav => nav.classList.remove('active'));
+                    this.classList.add('active');
+
+                    contentSections.forEach(section => {
+                        if (section.id === 'content-' + targetId) {
+                            section.classList.add('active');
+                        } else {
+                            section.classList.remove('active');
+                        }
+                    });
+                });
+            });
+
+            // 「主要人物の議論」タブのロジック
+            const charTabContainer = document.getElementById('content-arguments');
+            if (charTabContainer) {
+                const tabLinks = charTabContainer.querySelectorAll('.tab-link');
+                const tabContents = charTabContainer.querySelectorAll('.char-tab-content');
+
+                tabLinks.forEach(link => {
+                    link.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        const targetChar = this.getAttribute('data-char');
+
+                        tabLinks.forEach(tab => tab.classList.remove('active'));
+                        this.classList.add('active');
+
+                        tabContents.forEach(content => {
+                            if (content.id === 'char-' + targetChar) {
+                                content.classList.add('active');
+                            } else {
+                                content.classList.remove('active');
+                            }
+                        });
+                    });
+                });
+            }
+
+            // アコーディオンのロジック
+            const accordionContainers = document.querySelectorAll('.accordion-container');
+            accordionContainers.forEach(container => {
+                const accordionHeaders = container.querySelectorAll('.accordion-header');
+                accordionHeaders.forEach(header => {
+                    header.addEventListener('click', function() {
+                        const content = this.nextElementSibling;
+                        const isActive = this.classList.contains('active');
+
+                        if (isActive) {
+                            this.classList.remove('active');
+                            content.style.display = 'none';
+                        } else {
+                            this.classList.add('active');
+                            content.style.display = 'block';
+                        }
+                    });
+                });
+            });
+        });
+    </script>
+</body>
+</html>
+
+
